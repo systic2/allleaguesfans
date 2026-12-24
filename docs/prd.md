@@ -60,7 +60,7 @@
 | 순위 갱신 시각 | 원천 갱신 시각이 없으면 수집 시각으로 꾸미지 않음 | `mapTheSportsDBStandingToDomain`이 `dateUpdated` 없으면 `new Date()`로 채움 | 수집 시각과 원천 시각을 분리(DATA-04) |
 | 선수단 이력 | 현재 명단과 시즌별 소속 구분 | `players_v2`는 현재 명단 스냅샷(`idTeam` 하나), 약 7일마다 갱신(`import-team-players.ts`) | 과거 시즌 명단은 MVP에서 “제공 안 함”으로 표시. 이력 모델은 P2 |
 | 경기 부가 정보 | 라인업·이벤트·팀 통계 조건부 P0 | DB에 없음. 득점·카드 타임라인은 유럽 리그만 `event_timelines`에 있음(교체·VAR 제외, anon 접근 불가) | 유럽 리그 득점·카드 타임라인만 P0(공개 뷰 추가). 라인업·팀 통계는 TheSportsDB v2 제공 여부 확인 후 P1 |
-| 연장·승부차기 점수 | 정규·연장·승부차기 별도 필드 | `events_v2`는 `homeScore`/`awayScore`만, 상태 `AET`·`PEN`은 있음 | 리그 경기만 다루는 MVP에서는 상태 표시로 충분. 컵·UCL(P1) 도입 시 컬럼 추가 |
+| 연장·승부차기 점수 | 정규·연장·승부차기 별도 필드 | `events_v2`는 `homeScore`/`awayScore`만, 상태 `AET`·`PEN`은 있음 | 승부차기 점수는 `homePenalties`/`awayPenalties`로 추가 (migration 26, 원천에 있는 경기만). 연장 점수 분리는 미지원 |
 | 상태 코드 | football-data.org 코드 기준 | TheSportsDB 코드(`NS`, `1H`, `HT`, `2H`, `ET`, `P`, `FT`, `AET`, `PEN`, `SUSP`, `INT` …), 체크 제약 제거(14) | 8.2를 TheSportsDB 기준으로 다시 씀 |
 | 팀 ID 타입 | 내부 안정 ID | 문자열(`hist_*` 포함). 일부 옛 타입은 `number`(`fetchLeagues`가 K리그를 `249276`/`250127`로 바꿈) | 새 코드는 문자열. 숫자 ID 잔재 정리는 리그 페이지 작업 때 같이 |
 | 엠블럼·사진 권리 | 권한 확인 전 이니셜 배지 | TheSportsDB 이미지 URL을 그대로 표시 | 즉시 제거하지 않음. TheSportsDB 이용 조건 확인을 오픈 이슈로(OI-03) |
@@ -104,7 +104,7 @@ MVP(P0)는 **현재 수집 중인 7개 리그**(K리그1 4689, K리그2 4822, EP
 
 | 영역 | P0 · MVP | P1 · v1.5 | P2 · v2.0 |
 | --- | --- | --- | --- |
-| 대회 | 현재 7개 리그 | UCL(리그 페이즈·녹아웃), UEL·UECL, 국내 컵·슈퍼컵 (TheSportsDB 수록 확인 후) | 하부 리그, 타 대륙, 국가대항전 |
+| 대회 | 현재 7개 리그 | UCL(리그 페이즈·녹아웃), UEL·UECL, 국내 컵·슈퍼컵, 코리아컵, AFC 챔피언스리그. **일정·결과는 도입**(17개 대회, migration 26), 대회 페이지·대진표·UEFA 순위표는 남음 | 하부 리그, 타 대륙, 국가대항전 |
 | 홈 | 오늘·이번 주 경기, 최근 결과, 리그별 1~4위, 즐겨찾기 팀 | 개인화 대시보드 | 위젯 편집 |
 | 리그 | 순위(구간 색), 일정·결과, 득점·도움 Top 20, 팀 목록, 지난 우승팀 | 홈/원정 분리 순위, K리그 파이널 라운드(A/B) 분리 표시, 라운드별 순위 변동 | 시즌 아카이브 |
 | 팀 | 개요, 선수단, 일정·결과, 시즌 기록·승률 도넛 | 전술판(사용자 편집), 이적·부상 | 구단 역사 |
@@ -267,7 +267,7 @@ FM의 CA·PA, 별점 잠재력, 임의 평점은 제공하지 않는다.
 | MATCH-01 | 경기 목록 페이지 | 날짜(어제·오늘·내일·기간)·리그·상태 필터, LIVE 필터, KST 날짜 경계 | ⬜ | P0 |
 | MATCH-02 | 상태·점수 | 예정은 시각, 진행·종료는 확인된 점수, 연기·취소·중단 문구 | ✅ | P0 |
 | MATCH-03 | 경기 정보 | 일시·경기장·대회·시즌·라운드 | ✅ (주심 없음) | P0 |
-| MATCH-04 | 연장·승부차기 | `AET`·`PEN` 상태 문구 표시. 별도 점수 필드는 컵 도입 시 | 🟡 | P0 (표시) / P1 (필드) |
+| MATCH-04 | 연장·승부차기 | `AET`·`PEN` 상태 문구와 승부차기 점수 표시(원천에 있는 경기만). 연장 점수 분리는 미지원 | 🟡 | P0 (표시) / P1 (필드) |
 | MATCH-05 | 라인업 | 선발·후보·포메이션. 좌표 없으면 명단만 | ⬜ | P1 (TheSportsDB v2 라인업 제공 확인 후) |
 | MATCH-06 | 타임라인 | 득점·도움·카드를 원본 순서·시간으로. 유럽 리그는 `event_timelines` 공개 뷰로 노출. K리그·교체·VAR는 “미제공” | ⬜ | P0 (유럽) |
 | MATCH-07 | 팀 통계 | 점유율·슈팅·코너 비교 바 | ⬜ | P1 (원천 확인 후) |
@@ -374,7 +374,7 @@ FM의 CA·PA, 별점 잠재력, 임의 평점은 제공하지 않는다.
 | players | `players_v2` | 한글명 없음 | `nameKorean` (P1) |
 | squad_memberships | `players_v2.idTeam` (현재 소속만) | 이력 없음 | P2. MVP는 “현재 선수단 기준일” 표시만 |
 | player_season_stats | `player_statistics` | 가변 통계 `DEFAULT 0` | DATA-02 |
-| fixtures | `events_v2` | 연장·승부차기·합산·단계 컬럼 없음 | 컵·UCL(P1) 도입 시 추가 |
+| fixtures | `events_v2` (승부차기 점수·`isListed` 추가, migration 26) | 연장·합산·단계 컬럼 없음 | 대진표(P1) 때 추가 |
 | standings | `standings_v2` (PK league+team+season) | 단계·그룹·TOTAL/HOME/AWAY 없음 | UCL·홈원정(P1) 때 PK 확장 마이그레이션 |
 | match_events | `event_timelines` (JSONB, 득점·카드, service-role 전용) | 공개 경로 없음 | 허용 필드만 내보내는 `security_invoker` 공개 뷰 (P0) |
 | match_lineups, match_team_stats | 없음 | — | P1 (원천 확인 후) |

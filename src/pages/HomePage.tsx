@@ -94,7 +94,9 @@ function AsOf({ step }: { step: "events" | "standings" }) {
   const { data, isError, now } = useContext(SyncFreshnessContext);
   // 다시 읽기가 잠깐 실패해도 이미 받은 시각은 그대로 보여 준다(오래되면 '갱신 지연'으로 바뀐다)
   if (!data) return isError ? <span className="text-ink/50">기준 시각 확인 불가</span> : null;
-  const at = data[step];
+  // 경기는 리그(events)와 컵(cup_events)을 따로 수집하므로 더 오래된 쪽을 기준으로 한다
+  const cupAt = step === "events" ? data.cup_events : undefined;
+  const at = cupAt && data[step] && Date.parse(cupAt) < Date.parse(data[step]) ? cupAt : data[step];
   if (!at) return <span className="text-ink/50">기준 시각 미제공</span>;
   const isStale = now - Date.parse(at) > STALE_AFTER_MS;
   return (

@@ -398,6 +398,7 @@ describe('API Functions', () => {
 
       expect(supabase.from).toHaveBeenNthCalledWith(2, 'teams_v2');
       expect(teamChain.select).toHaveBeenCalledWith('id, name, nameKorean, badgeUrl');
+      expect(teamChain.eq).toHaveBeenCalledWith('isCupOnly', false);
       expect(teamChain.or).toHaveBeenCalledWith('name.ilike."%Busan%",nameKorean.ilike."%Busan%",nameKorean.imatch."B *u *s *a *n"');
       expect(leagueChain.or).toHaveBeenCalledWith('strLeague.ilike."%Busan%"');
       expect(leagueChain.limit).toHaveBeenCalledWith(30);
@@ -465,6 +466,7 @@ describe('API Functions', () => {
       expect(supabase.from).toHaveBeenNthCalledWith(4, 'teams_v2');
       expect(supabase.from).toHaveBeenNthCalledWith(5, 'players_v2_current');
       expect(exactTeamChain.or).toHaveBeenCalledWith('name.ilike."Query",nameKorean.ilike."Query"');
+      expect(exactTeamChain.eq).toHaveBeenCalledWith('isCupOnly', false);
       expect(exactTeamChain.limit).toHaveBeenCalledWith(10);
       expect(exactPlayerChain.ilike).toHaveBeenCalledWith('strPlayer', 'Query');
       expect(exactPlayerChain.limit).toHaveBeenCalledWith(10);
@@ -859,6 +861,7 @@ describe('API Functions', () => {
       expect(supabase.from).toHaveBeenCalledWith('events_v2');
       const eventsChain = (supabase.from as any).mock.results[0].value;
       expect(eventsChain.eq).toHaveBeenCalledWith('status', 'FINISHED');
+      expect(eventsChain.in).toHaveBeenCalledWith('leagueId', ['4689', '4822', '4328', '4335', '4332', '4331', '4334']);
       expect(eventsChain.lt).toHaveBeenCalledWith('date', expect.any(String));
       expect(eventsChain.not).toHaveBeenNthCalledWith(1, 'homeScore', 'is', null);
       expect(eventsChain.not).toHaveBeenNthCalledWith(2, 'awayScore', 'is', null);

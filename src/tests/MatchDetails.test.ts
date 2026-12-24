@@ -94,6 +94,21 @@ describe('fetchMatchDetails', () => {
     expect(leagueQuery.maybeSingle).toHaveBeenCalledOnce();
   });
 
+  it('uses the registry name for a cup absent from the leagues table', async () => {
+    const cupMatch = { ...match, leagueId: '4482' };
+    const matchQuery = createMockSupabaseChain({ data: cupMatch, error: null });
+    const leagueQuery = createMockSupabaseChain({ data: null, error: null });
+    (supabase.from as any)
+      .mockReturnValueOnce(matchQuery)
+      .mockReturnValueOnce(leagueQuery);
+
+    await expect(fetchMatchDetails('match-123')).resolves.toEqual({
+      ...cupMatch,
+      leagueName: 'FA컵',
+      leagueBadge: null,
+    });
+  });
+
   it('returns null without querying leagues when the match is not found', async () => {
     const matchQuery = createMockSupabaseChain({ data: null, error: null });
     (supabase.from as any).mockReturnValueOnce(matchQuery);

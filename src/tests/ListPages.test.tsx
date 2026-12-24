@@ -288,6 +288,29 @@ describe('MatchesPage', () => {
     expect(statusButtons[0]).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('groups cups without a league-page link, exposes competition optgroups, and renders penalties', async () => {
+    mockFetchMatches.mockResolvedValue([{
+      id: 'fa-cup-penalties', leagueId: '4482', season: '2026', round: '64',
+      date: '2027-01-09T12:00:00.000Z', status: 'PEN',
+      homeTeamId: 'cup-home', awayTeamId: 'cup-away', homeScore: 2, awayScore: 2,
+      homePenalties: 4, awayPenalties: 3,
+      homeTeam: { id: 'cup-home', name: 'Cup Home', badgeUrl: null },
+      awayTeam: { id: 'cup-away', name: 'Cup Away', badgeUrl: null },
+    }] as any);
+
+    const { container } = renderPage(<MatchesPage />, '/matches?date=2027-01-09&league=fa-cup');
+
+    const cup = await screen.findByRole('region', { name: 'FA컵' });
+    expect(within(cup).getByRole('heading', { name: 'FA컵' })).toBeInTheDocument();
+    expect(within(cup).queryByRole('link', { name: 'FA컵' })).not.toBeInTheDocument();
+    expect(within(cup).getByText('64강')).toBeInTheDocument();
+    expect(within(cup).getByRole('link', { name: '경기 상세' })).toHaveTextContent('2 - 2승부차기 4-3');
+    expect(screen.getByRole('combobox', { name: '대회' })).toHaveValue('fa-cup');
+    expect(Array.from(container.querySelectorAll('optgroup'), (group) => group.label)).toEqual([
+      '리그', '유럽대항전', '국내 컵', '슈퍼컵', '한국·아시아',
+    ]);
+  });
+
   it('normalizes an invalid date and sends league/status filters from controls', async () => {
     renderPage(<MatchesPage />, '/matches?date=invalid&league=premier-league');
     await waitFor(() => expect(mockFetchMatches).toHaveBeenCalledWith(kstDate(), { leagueId: '4328', phase: null }));
@@ -328,7 +351,7 @@ describe('MatchesPage', () => {
 
   it('does not query matches for an unsupported league', async () => {
     renderPage(<MatchesPage />, '/matches?league=not-supported');
-    expect(await screen.findByText(/지원하지 않는 리그입니다/)).toBeInTheDocument();
+    expect(await screen.findByText(/지원하지 않는 대회입니다/)).toBeInTheDocument();
     expect(mockFetchMatches).not.toHaveBeenCalled();
     expect(mockFetchNextDate).not.toHaveBeenCalled();
   });

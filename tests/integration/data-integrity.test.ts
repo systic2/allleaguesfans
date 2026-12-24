@@ -113,7 +113,7 @@ test('events_v2 data should have essential fields with correct types', async () 
     // Validate date format by checking if it can be parsed into a valid Date object
     assert.ok(!isNaN(new Date(row.date).getTime()), `Date should be a valid date string, but got: ${row.date}`);
     
-    const validStatuses = ['FINISHED', 'SCHEDULED', 'POSTPONED', 'IN_PLAY', 'CANCELED', 'UNKNOWN'];
+    const validStatuses = ['FINISHED', 'SCHEDULED', 'POSTPONED', 'IN_PLAY', 'CANCELED', 'UNKNOWN', 'AET', 'PEN'];
     assert.ok(validStatuses.includes(row.status), `Status should be one of ${validStatuses.join(', ')}, but got: ${row.status}`);
     
     assert.ok(typeof row.homeTeamId === 'string' && row.homeTeamId.length > 0, `Home Team ID should be a non-empty string, but got: ${row.homeTeamId}`);

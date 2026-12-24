@@ -3,6 +3,7 @@
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { useTeamName } from "@/hooks/useTeamName";
+import { competitionNameKo, roundLabel } from "@/lib/competitions";
 import { kstDate, kstDateTime, kstTime, shiftDate } from "@/lib/dates";
 import { 
   fetchAllUpcomingFixtures,
@@ -82,21 +83,12 @@ interface FixtureCardProps {
   fixture: MatchWithTeams;
 }
 
-const LEAGUE_NAMES: Record<string, string> = {
-  '4689': 'K League 1',
-  '4822': 'K League 2',
-  '4328': 'EPL',
-  '4335': 'La Liga',
-  '4332': 'Serie A',
-  '4331': 'Bundesliga',
-  '4334': 'Ligue 1',
-};
-
 function FixtureCard({ fixture }: FixtureCardProps) {
   // The fixture object now contains nested homeTeam and awayTeam objects
   const { date, status, round, homeTeam, awayTeam, venueName, leagueId } = fixture;
   const teamName = useTeamName();
-  const leagueName = LEAGUE_NAMES[leagueId];
+  const leagueName = competitionNameKo(String(leagueId));
+  const roundText = roundLabel(String(leagueId), round, date);
 
   // 오늘·내일은 한국 날짜로 판단한다. 시각이 없거나 잘못된 경기는 날짜를 계산하지 않는다
   // new Date(null) 은 1970-01-01 이 되므로 빈 값은 먼저 거른다
@@ -162,8 +154,8 @@ function FixtureCard({ fixture }: FixtureCardProps) {
             {statusDisplay[status] || status}
           </span>
           <span className="text-sm text-slate-400">
-            {leagueName && <span className="text-blue-400 font-bold mr-1">{leagueName} •</span>}
-            Round {round}
+            {leagueName && <span className="text-blue-400 font-bold mr-1">{leagueName}{roundText && " •"}</span>}
+            {roundText}
           </span>
         </div>
         <div className="text-right">

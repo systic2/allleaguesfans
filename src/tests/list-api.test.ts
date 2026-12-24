@@ -163,6 +163,7 @@ describe('list page API queries', () => {
     expect(supabase.from).toHaveBeenCalledWith('events_v2');
     expect(chain.gte).toHaveBeenCalledWith('date', '2026-11-17T15:00:00.000Z');
     expect(chain.lt).toHaveBeenCalledWith('date', '2026-11-18T15:00:00.000Z');
+    expect(chain.eq).toHaveBeenCalledWith('isListed', true);
     expect(chain.eq).toHaveBeenCalledWith('leagueId', '4328');
     expect(chain.in).toHaveBeenCalledWith('status', ['FINISHED', 'FT', 'AET', 'PEN']);
     expect(chain.order.mock.calls).toEqual([
@@ -171,7 +172,7 @@ describe('list page API queries', () => {
     ]);
   });
 
-  it('limits unscoped match queries to supported leagues and applies the next-date phase', async () => {
+  it('limits unscoped match queries to listed competitions and applies visibility and next-date phase filters', async () => {
     const dateChain = createChain([]);
     const nextChain = createChain([]);
     vi.mocked(supabase.from)
@@ -181,9 +182,15 @@ describe('list page API queries', () => {
     await fetchMatchesOnDate('2026-11-18');
     await fetchNextMatchDate('2026-11-18', null, 'scheduled');
 
-    const leagueIds = ['4689', '4822', '4328', '4335', '4332', '4331', '4334'];
-    expect(dateChain.in).toHaveBeenCalledWith('leagueId', leagueIds);
-    expect(nextChain.in).toHaveBeenCalledWith('leagueId', leagueIds);
+    const competitionIds = [
+      '4689', '4822', '4328', '4335', '4332', '4331', '4334',
+      '4480', '4481', '5071', '4512', '4482', '4570', '4483', '4506', '4485',
+      '4484', '4571', '4511', '4507', '4903', '4901', '5635', '4719',
+    ];
+    expect(dateChain.in).toHaveBeenCalledWith('leagueId', competitionIds);
+    expect(nextChain.in).toHaveBeenCalledWith('leagueId', competitionIds);
+    expect(dateChain.eq).toHaveBeenCalledWith('isListed', true);
+    expect(nextChain.eq).toHaveBeenCalledWith('isListed', true);
     expect(nextChain.in).toHaveBeenCalledWith('status', ['SCHEDULED', 'NS', 'UNKNOWN']);
   });
 

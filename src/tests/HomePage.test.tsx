@@ -150,6 +150,20 @@ describe('HomePage', () => {
     expect(mockFetchSyncStatus).toHaveBeenCalledTimes(1);
   });
 
+  it('uses the older of league-event and cup-event sync times for match sections', async () => {
+    mockFetchSyncStatus.mockResolvedValue({
+      events: '2026-11-20T23:00:00.000Z',
+      cup_events: '2026-11-20T21:30:00.000Z',
+      standings: '2026-11-20T22:30:00.000Z',
+    });
+
+    renderPage();
+
+    expect(await screen.findAllByText('기준 11월 21일 06:30')).toHaveLength(3);
+    expect(screen.getByText('기준 11월 21일 07:30')).toBeInTheDocument();
+    expect(screen.queryByText('기준 11월 21일 08:00')).not.toBeInTheDocument();
+  });
+
   it('removes the stale marker when the five-minute refetch returns a newer sync time', async () => {
     mockFetchSyncStatus
       .mockResolvedValueOnce({

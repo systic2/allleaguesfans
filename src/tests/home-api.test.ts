@@ -24,7 +24,7 @@ describe('home API queries', () => {
 
   afterEach(() => vi.useRealTimers());
 
-  it('queries an inclusive KST date range with supported leagues, phases, team IDs, and stable descending order', async () => {
+  it('queries an inclusive KST date range with listed competitions, phases, team IDs, and stable descending order', async () => {
     const rows = [{ id: 'match-1' }];
     const chain = createChain(rows);
     vi.mocked(supabase.from).mockReturnValue(chain);
@@ -39,12 +39,17 @@ describe('home API queries', () => {
     expect(supabase.from).toHaveBeenCalledWith('events_v2');
     expect(chain.gte).toHaveBeenCalledWith('date', '2026-11-17T15:00:00.000Z');
     expect(chain.lt).toHaveBeenCalledWith('date', '2026-11-20T15:00:00.000Z');
-    expect(chain.in).toHaveBeenCalledWith('leagueId', ['4689', '4822', '4328', '4335', '4332', '4331', '4334']);
+    expect(chain.in).toHaveBeenCalledWith('leagueId', [
+      '4689', '4822', '4328', '4335', '4332', '4331', '4334',
+      '4480', '4481', '5071', '4512', '4482', '4570', '4483', '4506', '4485',
+      '4484', '4571', '4511', '4507', '4903', '4901', '5635', '4719',
+    ]);
     expect(chain.in).toHaveBeenCalledWith('status', [
       'IN_PLAY', 'LIVE', '1H', '2H', 'HT', 'ET', 'BT', 'P',
       'FINISHED', 'FT', 'AET', 'PEN',
     ]);
     expect(chain.or).toHaveBeenCalledWith('homeTeamId.in.("10","hist_\\"12\\\\"),awayTeamId.in.("10","hist_\\"12\\\\")');
+    expect(chain.eq).toHaveBeenCalledWith('isListed', true);
     expect(chain.order.mock.calls).toEqual([
       ['date', { ascending: false }],
       ['id', { ascending: false }],
@@ -57,6 +62,7 @@ describe('home API queries', () => {
     vi.mocked(supabase.from).mockReturnValue(chain);
 
     await expect(fetchMatchesInRange('2026-11-18', '2026-11-18')).resolves.toEqual([]);
+    expect(chain.eq).toHaveBeenCalledWith('isListed', true);
     expect(chain.order.mock.calls).toEqual([
       ['date', { ascending: true }],
       ['id', { ascending: true }],
