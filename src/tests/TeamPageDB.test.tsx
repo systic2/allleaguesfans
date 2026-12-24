@@ -427,9 +427,35 @@ describe('TeamPageDB', () => {
     const homeLossOpponent = await screen.findByText('English Away Opponent');
     const awayWinOpponent = screen.getByText('English Second Home');
     const drawOpponent = screen.getByText('English Draw Opponent');
-    expect(within(homeLossOpponent.parentElement!).getByText('L')).toBeInTheDocument();
-    expect(within(awayWinOpponent.parentElement!).getByText('W')).toBeInTheDocument();
-    expect(within(drawOpponent.parentElement!).getByText('D')).toBeInTheDocument();
+    expect(within(homeLossOpponent.closest('.justify-between')!).getByText('L')).toBeInTheDocument();
+    expect(within(awayWinOpponent.closest('.justify-between')!).getByText('W')).toBeInTheDocument();
+    expect(within(drawOpponent.closest('.justify-between')!).getByText('D')).toBeInTheDocument();
+  });
+
+  it('shows the cup competition column and penalty score in team fixtures', async () => {
+    mockFetchTeamDetails.mockResolvedValue(team);
+    mockFetchTeamFixtures.mockResolvedValue({
+      upcoming: [],
+      recent: [{
+        ...recentHomeMatch,
+        id: 'fa-cup-penalties',
+        leagueId: '4482',
+        season: '2026',
+        round: '64',
+        status: 'PEN',
+        homeScore: 2,
+        awayScore: 2,
+        homePenalties: 4,
+        awayPenalties: 3,
+      }],
+    });
+
+    renderTeamPage('/teams/team-1?tab=fixtures');
+
+    expect(await screen.findByRole('columnheader', { name: '대회' })).toBeInTheDocument();
+    const row = screen.getByRole('link', { name: /English Away Opponent/ });
+    expect(within(row).getByText('FA컵 · 64강')).toBeInTheDocument();
+    expect(within(row).getByText('승부차기 4-3')).toBeInTheDocument();
   });
 
   it('uses Korean opponent names keyed to the correct home and away ids in fixtures', async () => {

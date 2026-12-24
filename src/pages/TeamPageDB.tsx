@@ -23,6 +23,8 @@ import NotFound from "@/app/components/NotFound";
 import FavoriteButton from "@/components/FavoriteButton";
 import { getCurrentSeasonForFormat } from "@/lib/season";
 import { useTeamName } from "@/hooks/useTeamName";
+import { competitionLabel } from "@/lib/competitions";
+import { penaltyText } from "@/lib/match-status";
 import { kstDate, kstMonthDay, kstTime } from "@/lib/dates";
 
 // Types
@@ -265,6 +267,7 @@ export default function TeamPageDB() {
                     </div>
                   </div>
                   <div className="text-center">
+                    <span className="block text-xs text-white/50">{competitionLabel(teamFixtures.upcoming[0])}</span>
                     <span className="text-sm text-purple-400 font-bold">{formatDate(teamFixtures.upcoming[0].date)}</span>
                     <br />
                     <span className="text-xs text-white/50">{formatTime(teamFixtures.upcoming[0].date)}</span>
@@ -297,9 +300,15 @@ export default function TeamPageDB() {
                         {opponentBadge && (
                           <CrestImg src={opponentBadge} alt={opponentName} size={20} className="rounded-full" />
                         )}
-                        <span className="text-sm text-white/80">{opponentName}</span>
+                        <div className="min-w-0">
+                          <span className="text-sm text-white/80">{opponentName}</span>
+                          <span className="block text-xs text-white/40">{competitionLabel(match)}</span>
+                        </div>
                       </div>
-                      <span className="font-mono font-bold text-white">{match.homeScore} - {match.awayScore}</span>
+                      <div className="text-right shrink-0">
+                        <span className="font-mono font-bold text-white">{match.homeScore} - {match.awayScore}</span>
+                        {penaltyText(match) && <span className="block text-xs text-white/50">{penaltyText(match)}</span>}
+                      </div>
                     </div>
                   );
                 })}
@@ -428,6 +437,7 @@ export default function TeamPageDB() {
                   <thead className="text-xs text-white/40 uppercase bg-black/20">
                     <tr>
                       <th className="px-6 py-3 font-bold tracking-wider">날짜</th>
+                      <th className="px-6 py-3 font-bold tracking-wider">대회</th>
                       <th className="px-6 py-3 font-bold tracking-wider">상대</th>
                       <th className="px-6 py-3 font-bold tracking-wider text-center">결과·시간</th>
                       <th className="px-6 py-3 font-bold tracking-wider">경기장</th>
@@ -445,6 +455,7 @@ export default function TeamPageDB() {
                         className="hover:bg-white/5 transition-colors cursor-pointer focus:outline-none focus:ring-1 focus:ring-purple-500 focus:ring-inset"
                       >
                         <td className="px-6 py-4 font-medium text-white/90">{formatDate(match.date)}</td>
+                        <td className="px-6 py-4 text-white/60">{competitionLabel(match)}</td>
                         <td className="px-6 py-4 flex items-center gap-3">
                           {match.homeTeamId === teamIdParam ? (
                             <>
@@ -473,6 +484,7 @@ export default function TeamPageDB() {
                         className="hover:bg-white/5 transition-colors bg-white/5 cursor-pointer focus:outline-none focus:ring-1 focus:ring-purple-500 focus:ring-inset"
                       >
                         <td className="px-6 py-4 font-medium text-white/60">{formatDate(match.date)}</td>
+                        <td className="px-6 py-4 text-white/40">{competitionLabel(match)}</td>
                         <td className="px-6 py-4 flex items-center gap-3 text-white/60">
                           {match.homeTeamId === teamIdParam ? (
                             <>
@@ -493,6 +505,7 @@ export default function TeamPageDB() {
                           }`}>
                             {match.homeScore} - {match.awayScore}
                           </span>
+                          {penaltyText(match) && <span className="block mt-1 text-xs text-white/50">{penaltyText(match)}</span>}
                         </td>
                         <td className="px-6 py-4 text-white/40 truncate max-w-xs">{match.venueName}</td>
                       </tr>
@@ -505,6 +518,9 @@ export default function TeamPageDB() {
         )}
 
         {/* --- STATS TAB --- */}
+        {currentTab === 'stats' && !standingsData && (
+          <p className="text-white/40 py-10 text-center text-sm">시즌 기록이 없습니다.</p>
+        )}
         {currentTab === 'stats' && standingsData && (
           <div className="animate-in fade-in slide-in-from-bottom-4 duration-300">
             <div className="bg-black/20 rounded-xl border border-white/5 p-6">

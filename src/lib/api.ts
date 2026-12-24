@@ -6,6 +6,7 @@ import type { Match, Standing } from "@/types/domain";
 import type { MatchWithTeams } from "@/lib/thesportsdb-api";
 import { findTeamIdsByAlias } from "@/lib/team-aliases";
 import { LEAGUE_SLUGS, leagueIdsByKoreanName, leagueNameKo, leagueSlugFor, seasonFormatFor, supportedLeagueIds } from "@/lib/leagues";
+import { listedCompetitionIds } from "@/lib/competitions";
 import { getCurrentSeasonForFormat } from "@/lib/season";
 import { POSITION_GROUPS, STAFF_POSITIONS, type PositionGroup } from "@/lib/positions";
 import { statusesOf, type MatchPhase } from "@/lib/match-status";
@@ -256,7 +257,7 @@ export interface UpcomingFixture { id: string; date_utc: string; status: string;
 
 export async function fetchUpcomingFixtures(leagueId?: number, limit: number = 10): Promise<UpcomingFixture[]> {
   const today = new Date().toISOString(); 
-  let query = supabase.from("events_v2").select(`*`).gte("date", today).in("status", ["SCHEDULED", "UNKNOWN", "POSTPONED"]).order("date", { ascending: true }).limit(limit);
+  let query = supabase.from("events_v2").select(`*`).eq("isListed", true).gte("date", today).in("status", ["SCHEDULED", "UNKNOWN", "POSTPONED"]).order("date", { ascending: true }).limit(limit);
   if (leagueId) {
     const dbId = toTheSportsDBLeagueId(leagueId);
     query = query.eq("leagueId", dbId);
@@ -367,7 +368,7 @@ export async function searchByName(q: string): Promise<SearchRow[]> {
   if (!qq) return [];
   const pattern = `%${qq}%`;
   const quoted = (value: string) => `"${value}"`;
-  // 화면의 팀 데이터(teams_v2)에서 영문·한글 이름으로 찾는다.
+  // 화면의 팀 데이터(teams_v2)에서 영문·한글 이름으로 찾는다. 컵 경기로만 들어온 팀은 보여 줄 정보가 없어 뺀다.
   // 한글 이름은 띄어쓰기를 무시하고('전북현대' → '전북 현대 모터스'), 줄임말('맨유')은 별칭 목록으로 찾는다
   const teamFilters = [`name.ilike.${quoted(pattern)}`, `nameKorean.ilike.${quoted(pattern)}`];
   const letters = Array.from(qq).filter(ch => /[\p{L}\p{N}]/u.test(ch));
@@ -383,9 +384,9 @@ export async function searchByName(q: string): Promise<SearchRow[]> {
   // 선수는 /players 목록과 같이 이전 명단에만 있는 행을 뺀 players_v2_current(migration 24)에서 찾는다
   const [leagues, teams, players, exactTeams, exactPlayers] = await Promise.all([
     supabase.from("leagues").select("idLeague, strLeague, strCountry, highlightly_id").or(leagueFilters.join(',')).limit(30),
-    supabase.from("teams_v2").select("id, name, nameKorean, badgeUrl").or(teamFilters.join(',')).limit(30),
+    supabase.from("teams_v2").select("id, name, nameKorean, badgeUrl").eq("isCupOnly", false).or(teamFilters.join(',')).limit(30),
     supabase.from("players_v2_current").select("idPlayer, strPlayer, idTeam, strTeam, strThumb, strNationality, dateBorn").ilike("strPlayer", pattern).limit(30),
-    supabase.from("teams_v2").select("id, name, nameKorean, badgeUrl").or(`name.ilike.${quoted(qq)},nameKorean.ilike.${quoted(qq)}`).limit(10),
+    supabase.from("teams_v2").select("id, name, nameKorean, badgeUrl").eq("isCupOnly", false).or(`name.ilike.${quoted(qq)},nameKorean.ilike.${quoted(qq)}`).limit(10),
     supabase.from("players_v2_current").select("idPlayer, strPlayer, idTeam, strTeam, strThumb, strNationality, dateBorn").ilike("strPlayer", qq).limit(10),
   ]);
   // 조회 오류를 '결과 없음'으로 보이지 않게 던진다
@@ -615,7 +616,7 @@ export async function fetchTeamFormGuide(teamId: string, season: string, limit: 
 export async function fetchTeamUpcomingEventsData(teamId: string, season: string, limit: number = 5): Promise<Match[]> { 
   const today = new Date().toISOString(); 
   const normalized = normalizeSeason(season);
-  const { data, error } = await supabase.from('events_v2').select('*').eq('season', normalized).or(`homeTeamId.eq.${teamId},awayTeamId.eq.${teamId}`).gte('date', today).in('status', ["SCHEDULED", "UNKNOWN", "POSTPONED"]).order('date', { ascending: true }).limit(limit);
+  const { data, error } = await supabase.from('events_v2').select('*').eq('season', normalized).eq('isListed', true).or(`homeTeamId.eq.${teamId},awayTeamId.eq.${teamId}`).gte('date', today).in('status', ["SCHEDULED", "UNKNOWN", "POSTPONED"]).order('date', { ascending: true }).limit(limit);
   if (error) { console.error('Error fetching team upcoming events from events_v2:', error); return []; }
   return data || []; 
 }
@@ -642,10 +643,11 @@ export async function fetchTeamUpcomingFixtures(teamId: string, limit: number = 
   }));
 }
 
+// 최근 폼에 쓰므로 리그 경기만 본다. 컵 경기를 받은 뒤 거르면 limit 보다 적어지므로 쿼리에서 거른다
 export async function fetchTeamRecentEventsData(teamId: string, season: string, limit: number = 5): Promise<Match[]> { 
   const today = new Date().toISOString(); 
   const normalized = normalizeSeason(season);
-  const { data, error } = await supabase.from('events_v2').select('*').eq('season', normalized).or(`homeTeamId.eq.${teamId},awayTeamId.eq.${teamId}`).lt('date', today).eq('status', "FINISHED").not('homeScore', 'is', null).not('awayScore', 'is', null).order('date', { ascending: false }).limit(limit);
+  const { data, error } = await supabase.from('events_v2').select('*').eq('season', normalized).in('leagueId', supportedLeagueIds()).or(`homeTeamId.eq.${teamId},awayTeamId.eq.${teamId}`).lt('date', today).eq('status', "FINISHED").not('homeScore', 'is', null).not('awayScore', 'is', null).order('date', { ascending: false }).limit(limit);
   if (error) { console.error('Error fetching team recent events from events_v2:', error); return []; }
   return data || []; 
 }
@@ -783,8 +785,9 @@ const MATCH_SELECT = `*, homeTeam:teams_v2!homeTeamId(id, name, badgeUrl), awayT
 /** 한국 날짜 하루의 경기 (킥오프 순). leagueId·phase 로 거른다 */
 export async function fetchMatchesOnDate(date: string, opts: { leagueId?: string | null; phase?: MatchPhase | null } = {}): Promise<MatchWithTeams[]> {
   const { from, to } = kstDayRange(date);
-  let query = supabase.from('events_v2').select(MATCH_SELECT).gte('date', from).lt('date', to);
-  query = opts.leagueId ? query.eq('leagueId', opts.leagueId) : query.in('leagueId', supportedLeagueIds());
+  // isListed: 하부 리그 팀끼리의 국내 컵 경기는 저장만 하고 목록에서 뺀다 (migration 26)
+  let query = supabase.from('events_v2').select(MATCH_SELECT).gte('date', from).lt('date', to).eq('isListed', true);
+  query = opts.leagueId ? query.eq('leagueId', opts.leagueId) : query.in('leagueId', listedCompetitionIds());
   if (opts.phase) query = query.in('status', statusesOf(opts.phase));
   const { data, error } = await query.order('date', { ascending: true }).order('id', { ascending: true });
   if (error) throw error;
@@ -793,8 +796,8 @@ export async function fetchMatchesOnDate(date: string, opts: { leagueId?: string
 
 /** 주어진 한국 날짜 다음으로 경기가 있는 가장 가까운 날짜 (없으면 null) */
 export async function fetchNextMatchDate(date: string, leagueId?: string | null, phase?: MatchPhase | null): Promise<string | null> {
-  let query = supabase.from('events_v2').select('date').gte('date', kstDayRange(date).to);
-  query = leagueId ? query.eq('leagueId', leagueId) : query.in('leagueId', supportedLeagueIds());
+  let query = supabase.from('events_v2').select('date').gte('date', kstDayRange(date).to).eq('isListed', true);
+  query = leagueId ? query.eq('leagueId', leagueId) : query.in('leagueId', listedCompetitionIds());
   if (phase) query = query.in('status', statusesOf(phase));
   const { data, error } = await query.order('date', { ascending: true }).limit(1);
   if (error) throw error;
@@ -813,7 +816,7 @@ export async function fetchMatchesInRange(fromDate: string, toDate: string, opts
   if (opts.teamIds && opts.teamIds.length === 0) return [];
   let query = supabase.from('events_v2').select(MATCH_SELECT)
     .gte('date', kstDayRange(fromDate).from).lt('date', kstDayRange(toDate).to)
-    .in('leagueId', supportedLeagueIds());
+    .in('leagueId', listedCompetitionIds()).eq('isListed', true);
   if (opts.phases) query = query.in('status', opts.phases.flatMap(statusesOf));
   if (opts.teamIds) {
     // 팀 ID 는 문자열(hist_* 포함)이라 따옴표로 감싸고, 따옴표·역슬래시는 PostgREST 규칙대로 역슬래시로 이스케이프한다

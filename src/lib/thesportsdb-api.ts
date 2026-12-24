@@ -2,6 +2,8 @@
 // REFACTORED VERSION: Uses events_v2 and Match domain model
 import { supabase } from "@/lib/supabaseClient";
 import { kstDate, kstDayRange } from "@/lib/dates";
+import { competitionNameKo, isCupCompetition, listedCompetitionIds } from "@/lib/competitions";
+import { statusesOf } from "@/lib/match-status";
 import type { Match, Team } from "@/types/domain";
 
 // Define a new type for a Match with joined team data
@@ -75,6 +77,8 @@ export async function fetchAllUpcomingFixtures(limit: number = 10): Promise<Matc
         homeTeam:teams_v2!homeTeamId(id, name, badgeUrl),
         awayTeam:teams_v2!awayTeamId(id, name, badgeUrl)
       `)
+      .in('leagueId', listedCompetitionIds())
+      .eq('isListed', true)
       .in('status', ['SCHEDULED', 'POSTPONED', 'IN_PLAY', 'LIVE', '1H', '2H', 'HT', 'ET', 'BT', 'P', 'SUSP', 'INT'])
       .gte('date', today)
       .order('date', { ascending: true })
@@ -192,6 +196,7 @@ export async function fetchTeamUpcomingFixtures(teamId: string): Promise<MatchWi
         awayTeam:teams_v2!awayTeamId(id, name, badgeUrl)
       `)
       .or(`homeTeamId.eq.${teamId},awayTeamId.eq.${teamId}`)
+      .eq('isListed', true)
       .in('status', ['SCHEDULED', 'POSTPONED', 'IN_PLAY', 'LIVE', '1H', '2H', 'HT', 'ET', 'BT', 'P', 'SUSP', 'INT'])
       .gte('date', today)
       .order('date', { ascending: true })
@@ -229,7 +234,8 @@ export async function fetchTeamPreviousFixtures(teamId: string): Promise<MatchWi
         awayTeam:teams_v2!awayTeamId(id, name, badgeUrl)
       `)
       .or(`homeTeamId.eq.${teamId},awayTeamId.eq.${teamId}`)
-      .eq('status', 'FINISHED')
+      .eq('isListed', true)
+      .in('status', statusesOf('finished')) // 컵 경기는 연장(AET)·승부차기(PEN) 종료를 구분해 저장한다
       .lt('date', today)
       .order('date', { ascending: false })
       .limit(15);
@@ -324,7 +330,7 @@ export async function fetchMatchDetails(matchId: string): Promise<MatchDetails |
 
     return {
       ...match,
-      leagueName: league?.strLeague ?? null,
+      leagueName: isCupCompetition(match.leagueId) ? competitionNameKo(match.leagueId) : league?.strLeague ?? null, // 컵은 leagues 테이블에 없다
       leagueBadge: league?.strBadge ?? null,
     };
   } catch (error) {

@@ -5,7 +5,8 @@ import { fetchMatchDetails, type MatchDetails } from "@/lib/thesportsdb-api";
 import { fetchNearbyStandings, type TeamStanding } from "@/lib/api";
 import CrestImg from "@/app/components/CrestImg";
 import NotFound from "@/app/components/NotFound";
-import { matchPhase, statusLabel } from "@/lib/match-status";
+import { roundLabel } from "@/lib/competitions";
+import { matchPhase, penaltyText, statusLabel } from "@/lib/match-status";
 import { useTeamName } from "@/hooks/useTeamName";
 
 function LoadingSpinner() {
@@ -52,6 +53,8 @@ export default function MatchPage() {
   const phase = matchPhase(match.status);
   // UNKNOWN(시간 미정)은 매퍼가 임시 시각을 채워 두므로 시각 대신 '시간 미정'
   const kickoffTime = match.status === 'UNKNOWN' ? '시간 미정' : formatTime(match.date);
+  const round = roundLabel(String(match.leagueId), match.round, match.date);
+  const penalties = penaltyText(match);
   const isFinished = phase === 'finished';
   const isLive = phase === 'live';
   const isPostponed = phase === 'postponed' || phase === 'suspended';
@@ -80,7 +83,7 @@ export default function MatchPage() {
             <img src={match.leagueBadge} alt="" className="w-5 h-5 object-contain" />
           )}
           <span>{match.leagueName || match.leagueId}</span>
-          {match.round && <span>· {match.round}라운드</span>}
+          {round && <span>· {round}</span>}
           {match.season && <span>· {match.season}</span>}
         </div>
         <span
@@ -122,6 +125,7 @@ export default function MatchPage() {
           ) : (
             <span className="text-2xl font-bold text-white/30">VS</span>
           )}
+          {penalties && <span className="text-sm font-bold text-white/60">{penalties}</span>}
           <span className="text-xs text-white/40">{kickoffTime}</span>
         </div>
 
@@ -160,7 +164,7 @@ export default function MatchPage() {
             <p className="text-xs text-white/40">대회</p>
             <p className="text-sm font-medium">
               {match.leagueName || match.leagueId}
-              {match.round ? ` · ${match.round}R` : ''}
+              {round ? ` · ${round}` : ''}
             </p>
           </div>
         </div>

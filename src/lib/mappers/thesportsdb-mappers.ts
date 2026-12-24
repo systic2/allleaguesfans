@@ -87,9 +87,10 @@ export interface TheSportsDBEvent {
 /**
  * Maps a raw event object from TheSportsDB API to our standardized `Match` domain model.
  * @param rawEvent The raw event object from TheSportsDB.
+ * @param options.keepDecider 연장(AET)·승부차기(PEN) 종료를 FINISHED 로 합치지 않고 남긴다 (컵 경기용)
  * @returns A standardized `Match` object.
  */
-export function mapTheSportsDBEventToDomain(rawEvent: TheSportsDBEvent): Match {
+export function mapTheSportsDBEventToDomain(rawEvent: TheSportsDBEvent, options: { keepDecider?: boolean } = {}): Match {
   const safeParseInt = (value: string | undefined | null): number | undefined => {
     if (value === undefined || value === null || value.trim() === '') {
       return undefined;
@@ -101,6 +102,8 @@ export function mapTheSportsDBEventToDomain(rawEvent: TheSportsDBEvent): Match {
   const toDomainStatus = (status: string | undefined): Match['status'] => {
     if (!status) return 'UNKNOWN';
     
+    if (options.keepDecider && (status === 'AET' || status === 'PEN')) return status;
+
     // Normalize status mapping
     if (['Match Finished', 'FT', 'AET', 'PEN'].includes(status)) return 'FINISHED';
     if (['Not Started', 'Time To Be Defined', 'TBD', 'NS'].includes(status)) return 'SCHEDULED';

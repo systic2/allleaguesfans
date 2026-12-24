@@ -53,6 +53,12 @@ export function statusesOf(phase: MatchPhase): string[] {
   return Object.keys(PHASE_BY_STATUS).filter((status) => PHASE_BY_STATUS[status] === phase);
 }
 
+/** 승부차기로 끝난 경기의 점수 '승부차기 1-2'. 점수가 수집되지 않았으면 null */
+export function penaltyText(match: { status?: string | null; homePenalties?: number | null; awayPenalties?: number | null }): string | null {
+  if (match.status !== "PEN" || match.homePenalties == null || match.awayPenalties == null) return null;
+  return `승부차기 ${match.homePenalties}-${match.awayPenalties}`;
+}
+
 /** 점수를 보여도 되는 상태 (진행·종료). 예정 경기에 0:0 을 미리 보이지 않는다 */
 export function hasConfirmedScore(status: string | null | undefined, home: number | null | undefined, away: number | null | undefined): boolean {
   const phase = matchPhase(status);

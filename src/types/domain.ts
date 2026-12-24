@@ -83,6 +83,12 @@ export interface Match {
   
   homeScore?: number;
   awayScore?: number;
+
+  /** 승부차기 점수. 승부차기가 없었거나 수집되지 않았으면 null */
+  homePenalties?: number | null;
+  awayPenalties?: number | null;
+  /** 경기 목록에 보일 경기인지. 하부 리그 팀끼리의 국내 컵 경기만 false */
+  isListed?: boolean;
   
   venueName?: string;
   

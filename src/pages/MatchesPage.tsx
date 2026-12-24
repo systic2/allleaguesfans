@@ -4,7 +4,9 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { fetchMatchesOnDate, fetchNextMatchDate } from "@/lib/api";
 import { isDateString, kstDate, kstDateLabel, shiftDate } from "@/lib/dates";
 import type { MatchPhase } from "@/lib/match-status";
-import { leagueIdForSlug, leagueNameKo, leagueSlugFor, supportedLeagueIds } from "@/lib/leagues";
+import {
+  competitionGroups, competitionIdForSlug, competitionNameKo, competitionSlug, isCupCompetition, listedCompetitionIds,
+} from "@/lib/competitions";
 import { MatchRow } from "@/components/MatchRow";
 import { FilterBar, FilterField, SegmentedControl, filterControl } from "@/components/FilterBar";
 
@@ -22,7 +24,7 @@ export default function MatchesPage() {
   const today = kstDate();
   const date = isDateString(params.get("date")) ? params.get("date")! : today;
   const leagueSlug = params.get("league") ?? "";
-  const leagueId = leagueSlug ? leagueIdForSlug(leagueSlug) : null;
+  const leagueId = leagueSlug ? competitionIdForSlug(leagueSlug) : null;
   const rawStatus = params.get("status") ?? "";
   const status: StatusFilter = STATUS_OPTIONS.some((o) => o.value === rawStatus) ? (rawStatus as StatusFilter) : "";
 
@@ -54,7 +56,7 @@ export default function MatchesPage() {
     enabled: isEmpty && (status === "" || status === "scheduled"),
   });
 
-  const groups = supportedLeagueIds()
+  const groups = listedCompetitionIds()
     .map((id) => ({ id, matches: (matches ?? []).filter((m) => String(m.leagueId) === id) }))
     .filter((group) => group.matches.length > 0);
 
@@ -94,11 +96,13 @@ export default function MatchesPage() {
             })}
           </div>
         </FilterField>
-        <FilterField label="리그">
-          <select aria-label="리그" value={leagueSlug} onChange={(e) => update({ league: e.target.value })} className={filterControl}>
-            <option value="">전체 리그</option>
-            {supportedLeagueIds().map((id) => (
-              <option key={id} value={leagueSlugFor(id)}>{leagueNameKo(leagueSlugFor(id))}</option>
+        <FilterField label="대회">
+          <select aria-label="대회" value={leagueSlug} onChange={(e) => update({ league: e.target.value })} className={filterControl}>
+            <option value="">전체 대회</option>
+            {competitionGroups().map((group) => (
+              <optgroup key={group.label} label={group.label}>
+                {group.ids.map((id) => <option key={id} value={competitionSlug(id)}>{competitionNameKo(id)}</option>)}
+              </optgroup>
             ))}
           </select>
         </FilterField>
@@ -110,7 +114,7 @@ export default function MatchesPage() {
       <h2 className="text-sm font-bold text-ink/70">{kstDateLabel(date)}{date === today ? " · 오늘" : ""}</h2>
 
       {unknownLeague ? (
-        <p className="rounded-lg border border-line bg-panel p-4 text-sm text-ink/60">지원하지 않는 리그입니다. 리그 필터를 다시 골라 주세요.</p>
+        <p className="rounded-lg border border-line bg-panel p-4 text-sm text-ink/60">지원하지 않는 대회입니다. 대회 필터를 다시 골라 주세요.</p>
       ) : isLoading ? (
         <p className="text-sm text-ink/70">로딩중…</p>
       ) : isError ? (
@@ -127,9 +131,12 @@ export default function MatchesPage() {
       ) : (
         <div className="space-y-4">
           {groups.map((group) => (
-            <section key={group.id} aria-label={leagueNameKo(leagueSlugFor(group.id)) ?? group.id} className="rounded-lg border border-line bg-panel">
+            <section key={group.id} aria-label={competitionNameKo(group.id) ?? group.id} className="rounded-lg border border-line bg-panel">
               <h3 className="border-b border-line px-4 py-2 text-sm font-bold">
-                <Link to={`/leagues/${leagueSlugFor(group.id)}`} className="hover:text-accent">{leagueNameKo(leagueSlugFor(group.id))}</Link>
+                {/* 컵은 대회 페이지가 없다 */}
+                {isCupCompetition(group.id)
+                  ? competitionNameKo(group.id)
+                  : <Link to={`/leagues/${competitionSlug(group.id)}`} className="hover:text-accent">{competitionNameKo(group.id)}</Link>}
               </h3>
               <ul>
                 {group.matches.map((match) => <MatchRow key={match.id} match={match} />)}

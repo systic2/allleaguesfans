@@ -108,4 +108,11 @@ describe('KST fixture rendering', () => {
 
     expect(await screen.findByText('일정 미정')).toBeInTheDocument();
   });
+
+  it('shows a cup name without exposing an unverified round code', async () => {
+    renderUpcoming([fixture({ leagueId: '4506', round: '64' })]);
+
+    expect(await screen.findByText('코파 이탈리아')).toBeInTheDocument();
+    expect(screen.queryByText(/Round 64|64강/)).not.toBeInTheDocument();
+  });
 });

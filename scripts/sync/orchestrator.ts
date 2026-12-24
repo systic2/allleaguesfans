@@ -3,9 +3,12 @@
 // Enhanced error handling and User-Agent for GitHub Actions environment.
 import 'dotenv/config';
 import { supa } from './lib/supabase.js';
+import { dedupeBy, deleteStaleRows } from './lib/db.js';
+import { TheSportsDBClient } from './lib/thesportsdb-client.js';
+import { syncCupEvents } from './lib/cup-events.js';
 import { 
-  mapTheSportsDBStandingToDomain, TheSportsDBStanding, 
-  mapTheSportsDBEventToDomain, TheSportsDBEvent,
+  mapTheSportsDBStandingToDomain,
+  mapTheSportsDBEventToDomain,
   mapTheSportsDBTeamToDomain, TheSportsDBTeam
 } from '../../src/lib/mappers/thesportsdb-mappers.js';
 import type { Standing, Match, Team } from '../../src/types/domain';
@@ -22,117 +25,7 @@ const EVENTS_V2_TABLE = 'events_v2';
 const TEAMS_V2_TABLE = 'teams_v2';
 const SYNC_RUNS_TABLE = 'sync_runs';
 
-// --- TheSportsDB API Client ---
-class TheSportsDBClient {
-  private apiKey: string;
-  
-  constructor(apiKey: string) {
-    this.apiKey = apiKey;
-  }
-  
-  private async fetch(url: string): Promise<any> {
-    console.log(`[TheSportsDB] 🔍 Fetching: ${url}`);
-    const response = await this.fetchWithRetry(url);
-    
-    const data = await response.json();
-    // Check if data is empty or null (API sometimes returns "" or null for empty results)
-    if (!data) {
-      console.warn(`[TheSportsDB] ⚠️  API returned empty/null response.`);
-      return {}; 
-    }
-    
-    console.log(`[TheSportsDB] ✅ Success: Received data.`);
-    return data;
-  }
-  
-  // 네트워크 오류·429·5xx 는 2s/4s/8s 간격으로 최대 3번 재시도, 그 외 4xx 는 즉시 실패
-  private async fetchWithRetry(url: string): Promise<Response> {
-    const maxRetries = 3;
-    for (let attempt = 0; ; attempt++) {
-      let response: Response | undefined;
-      let networkError: unknown;
-      try {
-        // Use a browser-like User-Agent to avoid potential blocking on CI environments
-        response = await fetch(url, {
-          headers: { 
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-            'Accept': 'application/json'
-          }
-        });
-      } catch (error) {
-        networkError = error;
-      }
-
-      if (response?.ok) return response;
-
-      const retryable = !response || response.status === 429 || response.status >= 500;
-      const reason = response ? `${response.status} ${response.statusText}` : String(networkError);
-      if (!retryable || attempt >= maxRetries) {
-        console.error(`[TheSportsDB] ❌ API error: ${reason}`);
-        // Throwing error here to be caught by caller
-        throw new Error(`TheSportsDB API error: ${response?.status ?? reason}`);
-      }
-
-      const delayMs = 2000 * 2 ** attempt;
-      console.warn(`[TheSportsDB] ⚠️  ${reason} — retrying in ${delayMs / 1000}s (${attempt + 1}/${maxRetries})`);
-      await new Promise(resolve => setTimeout(resolve, delayMs));
-    }
-  }
-
-  async getStandings(idLeague: string, season: string): Promise<TheSportsDBStanding[]> {
-    const data = await this.fetch(
-      `https://www.thesportsdb.com/api/v1/json/${this.apiKey}/lookuptable.php?l=${idLeague}&s=${season}`
-    );
-    return data.table || [];
-  }
-
-  async getLeagueEvents(idLeague: string, season: string): Promise<TheSportsDBEvent[]> {
-    const data = await this.fetch(
-      `https://www.thesportsdb.com/api/v1/json/${this.apiKey}/eventsseason.php?id=${idLeague}&s=${season}`
-    );
-    return data.events || [];
-  }
-}
-
 // --- DB helpers ---
-// 같은 키가 한 번의 upsert 에 두 번 들어가면 Postgres 가 21000 으로 전체를 거부하므로 마지막 값만 남긴다.
-function dedupeBy<T>(rows: T[], key: (row: T) => string): T[] {
-  return [...new Map(rows.map(row => [key(row), row])).values()];
-}
-
-// 이번 API 응답에 없는 행(리그·시즌 범위)만 지운다.
-// 응답이 일부만 온 경우 대량 삭제를 막기 위해, 지울 행이 기존의 20%를 넘으면 건너뛴다.
-async function deleteStaleRows(
-  table: string, keyColumn: string, leagueId: string, season: string, keepKeys: string[], label: string
-): Promise<boolean> {
-  const { data: existing, error: selectError } = await supa
-    .from(table).select(keyColumn).eq('leagueId', leagueId).eq('season', season);
-  if (selectError) {
-    console.error(`[DB] ❌ Failed to list existing ${table} rows for ${label}:`, selectError);
-    return false;
-  }
-
-  const keep = new Set(keepKeys);
-  const stale = (existing as unknown as Record<string, string>[]).map(row => String(row[keyColumn])).filter(key => !keep.has(key));
-  if (stale.length === 0) return true;
-
-  if (stale.length > existing!.length * 0.2) {
-    console.warn(`[DB] ⚠️  Skipping stale cleanup for ${label}: ${stale.length}/${existing!.length} ${table} rows missing from API response (possible partial response).`);
-    return true;
-  }
-
-  for (let i = 0; i < stale.length; i += 200) {
-    const { error } = await supa.from(table).delete()
-      .eq('leagueId', leagueId).eq('season', season).in(keyColumn, stale.slice(i, i + 200));
-    if (error) {
-      console.error(`[DB] ❌ Stale ${table} cleanup failed for ${label}:`, error);
-      return false;
-    }
-  }
-  console.log(`[DB] 🧹 Removed ${stale.length} stale ${table} rows for ${label}.`);
-  return true;
-}
-
 // 단계 실행 결과를 sync_runs 에 남긴다 (화면의 '마지막 갱신' 기준 시각).
 // 기록 실패는 경고만 하고 단계 결과는 바꾸지 않는다. 단계가 예외를 던져도 다음 단계는 계속 돈다.
 async function runStep(step: string, run: () => Promise<boolean>): Promise<boolean> {
@@ -206,7 +99,8 @@ class DataOrchestrator {
         console.log(`[DB] 💾 Upserting ${domainTeams.length} teams into '${TEAMS_V2_TABLE}'...`);
         const { data: teamsData, error: teamsUpsertError } = await supa
           .from(TEAMS_V2_TABLE)
-          .upsert(domainTeams, { onConflict: 'id' })
+          // 컵 경기로 먼저 들어온 팀이 승격하면 일반 팀으로 바꾼다
+          .upsert(domainTeams.map(team => ({ ...team, isCupOnly: false })), { onConflict: 'id' })
           .select();
 
         if (teamsUpsertError) {
@@ -347,10 +241,11 @@ async function main() {
   
   const standingsSuccess = await runStep('standings', () => orchestrator.syncStandingsAndTeams());
   const eventsSuccess = await runStep('events', () => orchestrator.syncEvents());
+  const cupEventsSuccess = await runStep('cup_events', () => syncCupEvents(new TheSportsDBClient(THESPORTSDB_API_KEY!)));
   const playerStatsSuccess = await runStep('kleague_player_stats', () => syncKLeaguePlayerStats(getCurrentSeasonForFormat('single').dbValue));
   const europePlayerStatsSuccess = await runStep('europe_player_stats', () => syncEuropePlayerStats(THESPORTSDB_API_KEY!, getCurrentSeasonForFormat('split').dbValue));
   
-  if (!standingsSuccess || !eventsSuccess || !playerStatsSuccess || !europePlayerStatsSuccess) {
+  if (!standingsSuccess || !eventsSuccess || !cupEventsSuccess || !playerStatsSuccess || !europePlayerStatsSuccess) {
     console.error('\n❌ Some sync tasks failed. Check logs for details.');
     process.exit(1); // Exit with error code to notify GitHub Actions
   }

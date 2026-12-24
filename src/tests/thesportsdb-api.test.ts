@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabaseClient';
 import {
   fetchAllUpcomingFixtures,
   fetchLeagueUpcomingFixtures,
+  fetchTeamPreviousFixtures,
   fetchTeamUpcomingFixtures,
 } from '@/lib/thesportsdb-api';
 
@@ -19,6 +20,7 @@ const createMockSupabaseChain = (mockData: any, mockError: any = null) => {
   mockChain.or = vi.fn(() => mockChain);
   mockChain.in = vi.fn(() => mockChain);
   mockChain.gte = vi.fn(() => mockChain);
+  mockChain.lt = vi.fn(() => mockChain);
   mockChain.order = vi.fn(() => mockChain);
   mockChain.limit = vi.fn(() => mockChain);
 
@@ -64,7 +66,7 @@ describe('TheSportsDB API', () => {
   });
 
   describe('fetchAllUpcomingFixtures', () => {
-    it('should fetch upcoming fixtures for ALL leagues without filtering by leagueId', async () => {
+    it('should fetch upcoming fixtures only from listed competitions and visible rows', async () => {
       const mockData = [
         {
           id: '1001',
@@ -97,9 +99,13 @@ describe('TheSportsDB API', () => {
       expect(result).toHaveLength(2);
       expect(result[0].homeTeam?.name).toBe('Arsenal');
       
-      // 3. CRITICAL: Verify NO leagueId filter was applied
-      // .eq should NOT be called because we want ALL leagues
-      expect(mockChain.eq).not.toHaveBeenCalled();
+      // 3. Keep stored-but-hidden domestic cup ties out of the combined list
+      expect(mockChain.in).toHaveBeenCalledWith('leagueId', [
+        '4689', '4822', '4328', '4335', '4332', '4331', '4334',
+        '4480', '4481', '5071', '4512', '4482', '4570', '4483', '4506', '4485',
+        '4484', '4571', '4511', '4507', '4903', '4901', '5635', '4719',
+      ]);
+      expect(mockChain.eq).toHaveBeenCalledWith('isListed', true);
 
       // 4. Verify other necessary filters
       expect(mockChain.in).toHaveBeenCalledWith('status', ['SCHEDULED', 'POSTPONED', 'IN_PLAY', 'LIVE', '1H', '2H', 'HT', 'ET', 'BT', 'P', 'SUSP', 'INT']);
@@ -114,6 +120,30 @@ describe('TheSportsDB API', () => {
       const result = await fetchAllUpcomingFixtures();
       
       expect(result).toEqual([]);
+    });
+  });
+
+  describe('fetchTeamPreviousFixtures', () => {
+    it('includes every finished status used by cup deciders', async () => {
+      const mockChain = createMockSupabaseChain([]);
+      (supabase.from as any).mockReturnValue(mockChain);
+
+      await fetchTeamPreviousFixtures('team-1');
+
+      expect(mockChain.in).toHaveBeenCalledWith('status', ['FINISHED', 'FT', 'AET', 'PEN']);
+      expect(mockChain.eq).not.toHaveBeenCalledWith('status', 'FINISHED');
+    });
+
+    it.each([
+      ['fetchTeamUpcomingFixtures', fetchTeamUpcomingFixtures],
+      ['fetchTeamPreviousFixtures', fetchTeamPreviousFixtures],
+    ])('%s leaves out hidden lower-division cup ties', async (_name, fetchFixtures) => {
+      const mockChain = createMockSupabaseChain([]);
+      (supabase.from as any).mockReturnValue(mockChain);
+
+      await fetchFixtures('team-1');
+
+      expect(mockChain.eq).toHaveBeenCalledWith('isListed', true);
     });
   });
 });
