@@ -9,11 +9,12 @@ export class TheSportsDBClient {
     this.apiKey = apiKey;
   }
   
-  private async fetch(url: string): Promise<any> {
+  private async fetch(url: string, allowEmptyBody = false): Promise<any> {
     console.log(`[TheSportsDB] 🔍 Fetching: ${url}`);
     const response = await this.fetchWithRetry(url);
     
-    const data = await response.json();
+    const body = await response.text();
+    const data = allowEmptyBody && body.trim() === '' ? null : JSON.parse(body);
     // Check if data is empty or null (API sometimes returns "" or null for empty results)
     if (!data) {
       console.warn(`[TheSportsDB] ⚠️  API returned empty/null response.`);
@@ -60,7 +61,8 @@ export class TheSportsDBClient {
 
   async getStandings(idLeague: string, season: string): Promise<TheSportsDBStanding[]> {
     const data = await this.fetch(
-      `https://www.thesportsdb.com/api/v1/json/${this.apiKey}/lookuptable.php?l=${idLeague}&s=${season}`
+      `https://www.thesportsdb.com/api/v1/json/${this.apiKey}/lookuptable.php?l=${idLeague}&s=${season}`,
+      true // 시작 전 시즌의 순위표는 200 에 0바이트로 온다
     );
     return data.table || [];
   }
