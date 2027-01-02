@@ -47,14 +47,14 @@ Uses **pnpm** (`pnpm-lock.yaml`). CI and the sync workflow use pnpm 10 and Node 
 - `src/hooks/useTeamName.ts` – Korean team names (see below)
 - `src/types/domain.ts`, `src/domain/types.ts` – domain types
 - `scripts/sync/` – data sync (see Data Sync)
-- `scripts/migrations/` – SQL migrations, applied by hand in the Supabase SQL Editor. Older files are mixed (duplicate numbers, some unnumbered); new ones continue the sequence (latest: 26)
+- `scripts/migrations/` – SQL migrations, applied by hand in the Supabase SQL Editor. Older files are mixed (duplicate numbers, some unnumbered); new ones continue the sequence (latest: 27)
 - `scripts/one-off/`, `scripts/archive/` – old one-off scripts, not part of any pipeline
 
 ### Key Conventions
 - **Team ids are strings.** `teams_v2.id` (and the team ids in `events_v2`, `standings_v2`, routes) is text and includes historical ids like `hist_*`; never `Number()` one. Some older types (`src/domain/types.ts`, parts of `api.ts`) still use numbers; use strings in new code.
 - **Seasons**: K League (4689, 4822) uses single-year seasons (`'2026'`). The European leagues (4328 EPL, 4335 La Liga, 4332 Serie A, 4331 Bundesliga, 4334 Ligue 1) use split seasons stored as the start year (`'2025'` = 2025-26; the new season starts in July). Use `getCurrentSeasonForFormat(format)` instead of hard-coding a year. Team pages take the team's latest season from `fetchTeamDetails` (`currentSeason`).
 - **Cup matches**: match lists must filter `isListed = true` (lower-division domestic cup ties are stored but hidden; UEFA matches are all listed). Show rounds with `roundLabel`, which returns `null` for codes whose meaning is not verified. Cup matches keep the `AET`/`PEN` status, so use `statusesOf('finished')` instead of `'FINISHED'` wherever cups are included.
-- **Korean team names**: `teams_v2.nameKorean` is filled for every league team (migration 19); teams that only came in through cups (`isCupOnly`) have none and fall back to English. Components call `const teamName = useTeamName()` and render `teamName(teamId, englishFallback)`; the hook loads all names once and falls back to the English name.
+- **Korean team names**: `teams_v2.nameKorean` is filled for every league team (migration 19); of the teams that only came in through cups (`isCupOnly`), only the 2026-27 UEFA league-phase teams have one (migration 27); the rest fall back to English. Components call `const teamName = useTeamName()` and render `teamName(teamId, englishFallback)`; the hook loads all names once and falls back to the English name.
 - **No fabricated data in new code.** Show `-` or an empty state when a value is not collected; do not invent ratings or placeholder stats. (Known leftovers: missing player-stat fields become `0` in `fetchPlayerDetail`, and migration 10 stores `0` for uncollected historical standings metrics.)
 - Korean UI text; keep it Korean. Loading fallback text: "로딩중…".
 - Path alias `@/` → `src/`.
