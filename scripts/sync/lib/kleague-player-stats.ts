@@ -4,6 +4,7 @@
 // 출처: https://www.kleague.com/record/player.do 페이지가 호출하는 /record/rankSort.do (비공개 내부 엔드포인트, 리그·기록별 상위 30명).
 // TheSportsDB 에는 K리그 경기 타임라인이 없어 이 경로를 쓴다. 응답 검증·변환은 src/lib/mappers 쪽 순수 함수가 맡는다.
 import { supa } from './supabase.js';
+import { fetchWithRetry } from './fetch-with-retry.js';
 import {
   KLEAGUE_TEAM_TO_THESPORTSDB, matchKLeaguePlayers, mergeRankings, parseKLeagueBirthDate, parseRankingResponse,
   planBirthDateFetch, planLinkChanges, planStaleDeletion,
@@ -30,7 +31,7 @@ const KLEAGUE_LEAGUES = [
 
 // 언어 헤더에 따라 선수·구단 이름이 한글/영문으로 바뀐다. 기록은 한글로 저장하고, 영문은 명단과 이을 때만 쓴다
 async function fetchRanking(kleagueId: number, year: number, recordType: KLeagueRecordType, language: 'ko' | 'en' = 'ko') {
-  const response = await fetch(RANK_URL, {
+  const response = await fetchWithRetry(`K League rankSort ${recordType} L${kleagueId} ${year}`, RANK_URL, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
@@ -40,7 +41,6 @@ async function fetchRanking(kleagueId: number, year: number, recordType: KLeague
     },
     body: JSON.stringify({ year, leagueId: kleagueId, recordType }),
   });
-  if (!response.ok) throw new Error(`rankSort ${recordType} L${kleagueId} ${year}: HTTP ${response.status}`);
   return parseRankingResponse(await response.json(), year, kleagueId, recordType);
 }
 
